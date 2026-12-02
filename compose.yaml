@@ -1,0 +1,36 @@
+services:
+  database:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: expiro_db
+      POSTGRES_USER: expiro
+      POSTGRES_PASSWORD: ${DOCKER_DB_PASSWORD:?Set DOCKER_DB_PASSWORD}
+    volumes:
+      - expiro_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U expiro -d expiro_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    ports:
+      - "5001:5000"
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DATABASE_URL: postgresql://expiro:${DOCKER_DB_PASSWORD}@database:5432/expiro_db
+      JWT_SECRET: ${DOCKER_JWT_SECRET:?Set DOCKER_JWT_SECRET}
+      JWT_EXPIRES_IN: 1d
+      JWT_ISSUER: expiro-api
+      JWT_AUDIENCE: expiro-client
+      CORS_ORIGINS: https://localhost
+      TRUST_PROXY_HOPS: 0
+    depends_on:
+      database:
+        condition: service_healthy
+    command: ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node src/server.js"]
+
+volumes:
+  expiro_data:
